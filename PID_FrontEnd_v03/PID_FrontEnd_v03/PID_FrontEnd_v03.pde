@@ -342,7 +342,7 @@ void drawButtonArea()
 }
 
 void Toggle_AM() {
-  if(AMLabel.valueLabel().getText()=="Manual") 
+  if(AMLabel.getValueLabel().getText()=="Manual") 
   {
     AMLabel.setValue("Automatic");
   }
@@ -354,7 +354,7 @@ void Toggle_AM() {
 
 
 void Toggle_DR() {
-  if(DRLabel.valueLabel().getText()=="Direct") 
+  if(DRLabel.getValueLabel().getText()=="Direct") 
   {
     DRLabel.setValue("Reverse");
   }
@@ -382,8 +382,8 @@ void Send_To_Arduino()
   toSend[3] = float(PField.getText());
   toSend[4] = float(IField.getText());
   toSend[5] = float(DField.getText());
-  Byte a = (AMLabel.valueLabel().getText()=="Manual")?(byte)0:(byte)1;
-  Byte d = (DRLabel.valueLabel().getText()=="Direct")?(byte)0:(byte)1;
+  Byte a = (AMLabel.getValueLabel().getText()=="Manual")?(byte)0:(byte)1;
+  Byte d = (DRLabel.getValueLabel().getText()=="Direct")?(byte)0:(byte)1;
   myPort.write(a);
   myPort.write(d);
   myPort.write(floatArrayToByteArray(toSend));
