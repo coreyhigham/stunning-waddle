@@ -57,7 +57,8 @@ PID myPID(&Input, &Output, &Setpoint, consKp, consKi, consKd, DIRECT);
 unsigned long currentMillis = 0;      // stores the value of millis() in each iteration of loop()
 unsigned long previousMillis = 0;     // will store last time screen was updated
 unsigned long previousFlip = 0;       // will store last time screen was inverted
-byte OLEDinverted = LOW;           //   LOW = off
+unsigned long serialTime;             //this will help us know when to talk with processing
+byte OLEDinverted = LOW;              //   LOW = off
 
 // CONSTANTS (won't change)
 const long screenRefresh = 1000;      // how frequently to refresh the screen (milliseconds)
@@ -65,16 +66,16 @@ const long screenFlip = 10000;        // how frequently to invert the OLED displ
 const long flipDuration = 2000;       // how long the OLED should remain inverted
 //==================================================
 
-void setup()  {
-  // put your setup code here, to run once:
-  Serial.begin(9600);
+void setup()                          // put your setup code here, to run once:
+{
+  Serial.begin(9600);                 //initialize the serial link with processing
 
   // DISPLAY
   // Clear the buffer
   display.clearDisplay();
 
   // SSD1306_SWITCHCAPVCC = generate display voltage from 3.3V internally
-  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) { // Address 0x3D for 128x64
+  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) { // Address 0x3C for 128x64
     Serial.println(F("SSD1306 allocation failed"));
     for (;;); // Don't proceed, loop forever
   }
@@ -87,19 +88,8 @@ void setup()  {
   display.display();
   delay(10);
 
-  /*  // Invert and restore display, pausing in-between
-    display.invertDisplay(true);
-    delay(100);
-    display.invertDisplay(false);
-    delay(100);
-    display.invertDisplay(true);
-    delay(100);
-    display.invertDisplay(false);
-    delay(100);
-  */
-
-  //  testdrawtriangle();  // Draw triangles (outlines)
-  //  testfilltriangle();  // Draw triangles (filled)
+  //  testdrawtriangle();             // Draw triangles (outlines)
+  //  testfilltriangle();             // Draw triangles (filled)
 
 
   // PID
@@ -114,9 +104,8 @@ void setup()  {
 void loop() {
   // DISPLAY
   currentMillis = millis();
-  testscrolltext();                   // Draw scrolling text
+  textUI();                           // Draw scrolling text
   flipTheScreen();                    // invert the screen as a screensaver
-  // delay(10000);
 
   // PID
   Input = analogRead(PIN_INPUT);
@@ -134,9 +123,15 @@ void loop() {
 
   myPID.Compute();
   analogWrite(PIN_OUTPUT, Output);
+
+  //send-receive with processing if it's time
+  if(millis()>serialTime)
+  {
+    SerialReceive();
+    SerialSend();
+    serialTime+=500;
+  }
 }
-
-
 
 void testdrawtriangle(void) {
   display.clearDisplay();
@@ -169,10 +164,7 @@ void testfilltriangle(void) {
   delay(100);
 }
 
-
-
-
-void testscrolltext(void) {
+void textUI(void) {
   // SENSOR
   int temp = analogRead(pinTemp);     //Read the analog pin
   temp = temp * 0.48828125;           // convert output (mv) to readable celcius
@@ -233,7 +225,6 @@ void testscrolltext(void) {
   display.setCursor(90, 56);
   display.print(consKd);
 
-
   // display.println(Setpoint);       // pass by reference-->"&Input" let you modify the original, pass by value-->"Input" passes a copy of the value
 
   //  currentMillis = millis();
@@ -244,15 +235,6 @@ void testscrolltext(void) {
     Serial.print("currentMillis:");   // prints time since program started
     Serial.println(currentMillis);    // prints time since program started
   }
-
-  /*  if (currentMillis - previousFlip >= screenFlip) {
-      previousFlip += screenFlip;
-      display.invertDisplay(true);      //
-      Serial.print("previousFlip:");    // prints time since program started
-      Serial.println(previousFlip);     // prints time since program started
-    }
-  */
-
 }
 
 void flipTheScreen() {
@@ -287,6 +269,111 @@ void flipTheScreen() {
       Serial.println(previousFlip);    // prints time since program started
     }
   }
+}
+
+
+
+/********************************************
+ * Serial Communication functions / helpers
+ ********************************************/
+
+
+union {                // This Data structure lets
+  byte asBytes[24];    // us take the byte array
+  float asFloat[6];    // sent from processing and
+}                      // easily convert it to a
+foo;                   // float array
+
+
+
+// getting float values from processing into the arduino
+// was no small task.  the way this program does it is
+// as follows:
+//  * a float takes up 4 bytes.  in processing, convert
+//    the array of floats we want to send, into an array
+//    of bytes.
+//  * send the bytes to the arduino
+//  * use a data structure known as a union to convert
+//    the array of bytes back into an array of floats
+
+//  the bytes coming from the arduino follow the following
+//  format:
+//  0: 0=Manual, 1=Auto, else = ? error ?
+//  1: 0=Direct, 1=Reverse, else = ? error ?
+//  2-5: float setpoint
+//  6-9: float input
+//  10-13: float output  
+//  14-17: float P_Param
+//  18-21: float I_Param
+//  22-245: float D_Param
+
+void SerialReceive()
+{
+
+  // read the bytes sent from Processing
+  int index=0;
+  byte Auto_Man = -1;
+  byte Direct_Reverse = -1;
+  while(Serial.available()&&index<26)
+  {
+    if(index==0) Auto_Man = Serial.read();
+    else if(index==1) Direct_Reverse = Serial.read();
+    else foo.asBytes[index-2] = Serial.read();
+    index++;
+  } 
+  
+  // if the information we got was in the correct format, 
+  // read it into the system
+  if(index==26  && (Auto_Man==0 || Auto_Man==1)&& (Direct_Reverse==0 || Direct_Reverse==1))
+  {
+    Setpoint=double(foo.asFloat[0]);
+    //Input=double(foo.asFloat[1]);       // * the user has the ability to send the 
+                                          //   value of "Input"  in most cases (as 
+                                          //   in this one) this is not needed.
+    if(Auto_Man==0)                       // * only change the output if we are in 
+    {                                     //   manual mode.  otherwise we'll get an
+      Output=double(foo.asFloat[2]);      //   output blip, then the controller will 
+    }                                     //   overwrite.
+    
+    double p, i, d;                       // * read in and set the controller tunings
+    p = double(foo.asFloat[3]);           //
+    i = double(foo.asFloat[4]);           //
+    d = double(foo.asFloat[5]);           //
+    myPID.SetTunings(p, i, d);            //
+    
+    if(Auto_Man==0) myPID.SetMode(MANUAL);// * set the controller mode
+    else myPID.SetMode(AUTOMATIC);             //
+    
+    if(Direct_Reverse==0) myPID.SetControllerDirection(DIRECT);// * set the controller Direction
+    else myPID.SetControllerDirection(REVERSE);          //
+  }
+  Serial.flush();                         // * clear any random data from the serial buffer
+}
+
+// unlike our tiny microprocessor, the processing ap
+// has no problem converting strings into floats, so
+// we can just send strings.  much easier than getting
+// floats from processing to here no?
+void SerialSend()
+{
+  Serial.print("PID ");
+  Serial.print(Setpoint);   
+  Serial.print(" ");
+  Serial.print(Input);   
+  Serial.print(" ");
+  Serial.print(Output);   
+  Serial.print(" ");
+  Serial.print(myPID.GetKp());   
+  Serial.print(" ");
+  Serial.print(myPID.GetKi());   
+  Serial.print(" ");
+  Serial.print(myPID.GetKd());   
+  Serial.print(" ");
+  if(myPID.GetMode()==AUTOMATIC) Serial.print("Automatic");
+  else Serial.print("Manual");  
+  Serial.print(" ");
+  if(myPID.GetDirection()==DIRECT) Serial.println("Direct");
+  else Serial.println("Reverse");
 }
 
 //=====================================
