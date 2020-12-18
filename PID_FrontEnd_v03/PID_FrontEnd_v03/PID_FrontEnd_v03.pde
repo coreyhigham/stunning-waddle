@@ -88,16 +88,16 @@ void setup()
   size(900 , 600);
   frameRate(30);
 
-  println(Serial.list());                                           // * Initialize Serial
-  myPort = new Serial(this, Serial.list()[1], 9600);                //   Communication with
-  myPort.bufferUntil(10);                                           //   the Arduino
+  println(Serial.list());                                               // * Initialize Serial
+  myPort = new Serial(this, Serial.list()[1], 9600);                    //   Communication with
+  myPort.bufferUntil(10);                                               //   the Arduino
 
-  controlP5 = new ControlP5(this);                                  // * Initialize the various
-  SPField= controlP5.addTextfield("Setpoint",10,100,60,20);         //   Buttons, Labels, and
-  InField = controlP5.addTextfield("Input",10,150,60,20);           //   Text Fields we'll be
-  OutField = controlP5.addTextfield("Output",10,200,60,20);         //   using
-  PField = controlP5.addTextfield("Kp (Proportional)",10,275,60,20);          //
-  IField = controlP5.addTextfield("Ki (Integral)",10,325,60,20);          //
+  controlP5 = new ControlP5(this);                                      // * Initialize the various
+  SPField= controlP5.addTextfield("Setpoint",10,100,60,20);             //   Buttons, Labels, and
+  InField = controlP5.addTextfield("Input",10,150,60,20);               //   Text Fields we'll be
+  OutField = controlP5.addTextfield("Output",10,200,60,20);             //   using
+  PField = controlP5.addTextfield("Kp (Proportional)",10,275,60,20);    //
+  IField = controlP5.addTextfield("Ki (Integral)",10,325,60,20);        //
   DField = controlP5.addTextfield("Kd (Derivative)",10,375,60,20);          //
   AMButton = controlP5.addButton("Toggle_AM",0.0,10,50,60,20);      //
   AMLabel = controlP5.addTextlabel("AM","Manual",12,72);            //
@@ -415,33 +415,33 @@ void serialEvent(Serial myPort)
   if(outputFileName!="") output.print(str(millis())+ " "+read);
   String[] s = split(read, " ");
 
-  if (s.length ==9)
+  if (s.length == 9 && s[0].equals("PIDCONTROL"))
   {
     Setpoint = float(s[1]);           // * pull the information
-    Input = float(s[2]);              //   we need out of the
-    Output = float(s[3]);             //   string and put it
-    SPLabel.setValue(s[1]);           //   where it's needed
-    InLabel.setValue(s[2]);           //
-    OutLabel.setValue(trim(s[3]));    //
-    PLabel.setValue(trim(s[4]));      //
-    ILabel.setValue(trim(s[5]));      //
-    DLabel.setValue(trim(s[6]));      //
-    AMCurrent.setValue(trim(s[7]));   //
+    Input = float(s[1]);              //   we need out of the
+    Output = float(s[1]);             //   string and put it
+    SPLabel.setValue(s[1]);                      //   where it's needed
+    InLabel.setValue(s[2]);                      //
+    OutLabel.setValue(trim(s[3]));               //
+    PLabel.setValue(trim(s[4]));                 //
+    ILabel.setValue(trim(s[5]));                 //
+    DLabel.setValue(trim(s[6]));                 //
+    AMCurrent.setValue(trim(s[7]));              //
     DRCurrent.setValue(trim(s[8]));
-    if(justSent)                      // * if this is the first read
-    {                                 //   since we sent values to 
-      SPField.setText(trim(s[1]));    //   the arduino,  take the
-      InField.setText(trim(s[2]));    //   current values and put
-      OutField.setText(trim(s[3]));   //   them into the input fields
-      PField.setText(trim(s[4]));     //
-      IField.setText(trim(s[5]));     //
-      DField.setText(trim(s[6]));     //
-     // mode = trim(s[7]);              //
-      AMLabel.setValue(trim(s[7]));         //
-      //dr = trim(s[8]);                //
-      DRCurrent.setValue(trim(s[8]));         //
-      justSent=false;                 //
-    }                                 //
+    if(justSent)                                 // * if this is the first read
+    {                                            //   since we sent values to 
+      SPField.setText(trim(s[1]));               //   the arduino,  take the
+      InField.setText(trim(s[2]));               //   current values and put
+      OutField.setText(trim(s[3]));              //   them into the input fields
+      PField.setText(trim(s[4]));                //
+      IField.setText(trim(s[5]));                //
+      DField.setText(trim(s[6]));                //
+     // mode = trim(s[7]);                       //
+      AMLabel.setValue(trim(s[7]));              //
+      //dr = trim(s[8]);                         //
+      DRCurrent.setValue(trim(s[8]));            //
+      justSent=false;                            //
+    }                                            //
 
     if(!madeContact) madeContact=true;
   }

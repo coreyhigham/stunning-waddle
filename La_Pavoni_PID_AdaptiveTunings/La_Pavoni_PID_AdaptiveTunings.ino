@@ -232,8 +232,8 @@ void textUI(void) {
   if (currentMillis - previousMillis >= screenRefresh) {
     previousMillis += screenRefresh;
     display.display();      // Show initial text
-    Serial.print("currentMillis:");   // prints time since program started
-    Serial.println(currentMillis);    // prints time since program started
+    // Serial.print("currentMillis:");   // prints time since program started
+    // Serial.println(currentMillis);    // prints time since program started
   }
 }
 
@@ -251,8 +251,8 @@ void flipTheScreen() {
       //              previousFlip = currentMillis
       //        which is the style used in the BlinkWithoutDelay example sketch
       //        Adding on the interval is a better way to ensure that succesive periods are identical
-      Serial.print("previousFlip:");   // prints time since program started
-      Serial.println(previousFlip);    // prints time since program started
+      // Serial.print("previousFlip:");   // prints time since program started
+      // Serial.println(previousFlip);    // prints time since program started
 
     }
   }
@@ -265,8 +265,8 @@ void flipTheScreen() {
       display.invertDisplay(false);
       // and save the time when we made the change
       previousFlip += flipDuration;
-      Serial.print("previousFlip:");   // prints time since program started
-      Serial.println(previousFlip);    // prints time since program started
+      // Serial.print("previousFlip:");   // prints time since program started
+      // Serial.println(previousFlip);    // prints time since program started
     }
   }
 }
@@ -356,7 +356,7 @@ void SerialReceive()
 // floats from processing to here no?
 void SerialSend()
 {
-  Serial.print("PID ");
+  Serial.print("PIDCONTROL ");
   Serial.print(Setpoint);   
   Serial.print(" ");
   Serial.print(Input);   
