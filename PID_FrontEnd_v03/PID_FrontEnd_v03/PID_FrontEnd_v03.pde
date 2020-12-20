@@ -35,8 +35,8 @@ int windowSpan = 300000;    // number of mS into the past you want to display
 int refreshRate = 100;      // how often you want the graph to be reDrawn;
 
 //float displayFactor = 1; //display Time as Milliseconds
-//float displayFactor = 1000; //display Time as Seconds
-float displayFactor = 60000; //display Time as Minutes
+float displayFactor = 1000; //display Time as Seconds
+// float displayFactor = 60000; //display Time as Minutes
 
 String outputFileName = ""; // if you'd like to output data to 
 // a file, specify the path here
@@ -83,35 +83,38 @@ PField, IField, DField;
 PrintWriter output;
 PFont AxisFont, TitleFont; 
 
+void settings() {
+  size(windowWidth, windowHeight);
+}
+
 void setup()
 {
-  size(900 , 600);
   frameRate(30);
 
-  println(Serial.list());                                               // * Initialize Serial
-  myPort = new Serial(this, Serial.list()[1], 9600);                    //   Communication with
-  myPort.bufferUntil(10);                                               //   the Arduino
+  println(Serial.list());                                                   // * Initialize Serial
+  myPort = new Serial(this, Serial.list()[1], 9600);                        //   Communication with
+  myPort.bufferUntil(10);                                                   //   the Arduino
 
-  controlP5 = new ControlP5(this);                                      // * Initialize the various
-  SPField= controlP5.addTextfield("Setpoint",10,100,60,20);             //   Buttons, Labels, and
-  InField = controlP5.addTextfield("Input",10,150,60,20);               //   Text Fields we'll be
-  OutField = controlP5.addTextfield("Output",10,200,60,20);             //   using
-  PField = controlP5.addTextfield("Kp (Proportional)",10,275,60,20);    //
-  IField = controlP5.addTextfield("Ki (Integral)",10,325,60,20);        //
+  controlP5 = new ControlP5(this);                                          // * Initialize the various
+  SPField= controlP5.addTextfield("Setpoint",10,100,60,20);                 //   Buttons, Labels, and
+  InField = controlP5.addTextfield("Input",10,150,60,20);                   //   Text Fields we'll be
+  OutField = controlP5.addTextfield("Output",10,200,60,20);                 //   using
+  PField = controlP5.addTextfield("Kp (Proportional)",10,275,60,20);        //
+  IField = controlP5.addTextfield("Ki (Integral)",10,325,60,20);            //
   DField = controlP5.addTextfield("Kd (Derivative)",10,375,60,20);          //
-  AMButton = controlP5.addButton("Toggle_AM",0.0,10,50,60,20);      //
-  AMLabel = controlP5.addTextlabel("AM","Manual",12,72);            //
-  AMCurrent = controlP5.addTextlabel("AMCurrent","Manual",80,65);   //
-  controlP5.addButton("Send_To_Arduino",0.0,10,475,120,20);         //
-  SPLabel=controlP5.addTextlabel("SP","3",80,103);                  //
-  InLabel=controlP5.addTextlabel("In","1",80,153);                  //
-  OutLabel=controlP5.addTextlabel("Out","2",80,203);                //
-  PLabel=controlP5.addTextlabel("P","4",80,278);                    //
-  ILabel=controlP5.addTextlabel("I","5",80,328);                    //
-  DLabel=controlP5.addTextlabel("D","6",80,378);                    //
-  DRButton = controlP5.addButton("Toggle_DR",0.0,10,425,60,20);      //
-  DRLabel = controlP5.addTextlabel("DR","Direct",12,447);            //
-  DRCurrent = controlP5.addTextlabel("DRCurrent","Direct",80,440);   //
+  AMButton = controlP5.addButton("Toggle_AM",0.0,10,50,60,20);              //
+  AMLabel = controlP5.addTextlabel("AM","Manual",12,72);                    //
+  AMCurrent = controlP5.addTextlabel("AMCurrent","Manual",80,65);           //
+  controlP5.addButton("Send_To_Arduino",0.0,10,475,120,20);                 //
+  SPLabel=controlP5.addTextlabel("SP","3",80,103);                          //
+  InLabel=controlP5.addTextlabel("In","1",80,153);                          //
+  OutLabel=controlP5.addTextlabel("Out","2",80,203);                        //
+  PLabel=controlP5.addTextlabel("P","4",80,278);                            //
+  ILabel=controlP5.addTextlabel("I","5",80,328);                            //
+  DLabel=controlP5.addTextlabel("D","6",80,378);                            //
+  DRButton = controlP5.addButton("Toggle_DR",0.0,10,425,60,20);             //
+  DRLabel = controlP5.addTextlabel("DR","Direct",12,447);                   //
+  DRCurrent = controlP5.addTextlabel("DRCurrent","Direct",80,440);          //
 
   AxisFont = loadFont("axis.vlw");
   TitleFont = loadFont("Titles.vlw");
@@ -298,33 +301,33 @@ void drawGraph()
     Y1 = OutputData[i];
     Y2 = OutputData[i+1];
 
-    y1Above = (Y1>outputHeight);                   // if both points are outside 
-    y1Below = (Y1<0);                              // the min or max, don't draw the 
-    y2Above = (Y2>outputHeight);                   // line.  if only one point is 
-    y2Below = (Y2<0);                              // outside constrain it to the limit, 
-    if(y1Above)                                    // and leave the other one untouched.
-    {                                              //
-      if(y2Above) drawLine=false;                  //
-      else if(y2Below) {                           //
-        Y1 = (int)outputHeight;                    //
-        Y2 = 0;                                    //
-      }                                            //
-      else Y1 = (int)outputHeight;                 //
-    }                                              //
-    else if(y1Below)                               //
-    {                                              //
-      if(y2Below) drawLine=false;                  //
-      else if(y2Above) {                           //
-        Y1 = 0;                                    //
-        Y2 = (int)outputHeight;                    //
-      }                                            //  
-      else Y1 = 0;                                 //
-    }                                              //
-    else                                           //
-    {                                              //
-      if(y2Below) Y2 = 0;                          //
-      else if(y2Above) Y2 = (int)outputHeight;     //
-    }                                              //
+    y1Above = (Y1>outputHeight);                    // if both points are outside 
+    y1Below = (Y1<0);                               // the min or max, don't draw the 
+    y2Above = (Y2>outputHeight);                    // line.  if only one point is 
+    y2Below = (Y2<0);                               // outside constrain it to the limit, 
+    if(y1Above)                                     // and leave the other one untouched.
+    {                                               //
+      if(y2Above) drawLine=false;                   //
+      else if(y2Below) {                            //
+        Y1 = (int)outputHeight;                     //
+        Y2 = 0;                                     //
+      }                                             //
+      else Y1 = (int)outputHeight;                  //
+    }                                               //
+    else if(y1Below)                                //
+    {                                               //
+      if(y2Below) drawLine=false;                   //
+      else if(y2Above) {                            //
+        Y1 = 0;                                     //
+        Y2 = (int)outputHeight;                     //
+      }                                             //  
+      else Y1 = 0;                                  //
+    }                                               //
+    else                                            //
+    {                                               //
+      if(y2Below) Y2 = 0;                           //
+      else if(y2Above) Y2 = (int)outputHeight;      //
+    }                                               //
 
     if(drawLine)
     {
@@ -413,31 +416,32 @@ void serialEvent(Serial myPort)
 {
   String read = myPort.readStringUntil(10);
   if(outputFileName!="") output.print(str(millis())+ " "+read);
-  String[] s = split(read, " ");
+  String[] s = split(read, " +");
 
   if (s.length == 9 && s[0].equals("PIDCONTROL"))
   {
-    Setpoint = float(s[1]);           // * pull the information
-    Input = float(s[1]);              //   we need out of the
-    Output = float(s[1]);             //   string and put it
+    Setpoint = float(s[1]);                      // * pull the information
+    Input = float(s[1]);                         //   we need out of the
+    Output = float(s[1]);                        //   string and put it
     SPLabel.setValue(s[1]);                      //   where it's needed
-    InLabel.setValue(s[2]);                      //
-    OutLabel.setValue(trim(s[3]));               //
-    PLabel.setValue(trim(s[4]));                 //
-    ILabel.setValue(trim(s[5]));                 //
-    DLabel.setValue(trim(s[6]));                 //
-    AMCurrent.setValue(trim(s[7]));              //
-    DRCurrent.setValue(trim(s[8]));
+    InLabel.setValue(s[2]);                      //  
+    OutLabel.setValue(s[3]);                     //
+    PLabel.setValue(s[4]);                       //
+    ILabel.setValue(s[5]);                       //
+    DLabel.setValue(s[6]);                       //
+    AMCurrent.setValue(s[7]);                    //
+    DRCurrent.setValue(s[8]);
+
     if(justSent)                                 // * if this is the first read
     {                                            //   since we sent values to 
-      SPField.setText(trim(s[1]));               //   the arduino,  take the
-      InField.setText(trim(s[2]));               //   current values and put
-      OutField.setText(trim(s[3]));              //   them into the input fields
-      PField.setText(trim(s[4]));                //
-      IField.setText(trim(s[5]));                //
-      DField.setText(trim(s[6]));                //
+      SPField.setText(s[1]);                     //   the arduino,  take the
+      InField.setText(s[2]);                     //   current values and put
+      OutField.setText(s[3]);                    //   them into the input fields
+      PField.setText(s[4]);                      //
+      IField.setText(s[5]);                      //
+      DField.setText(s[6]);                      //
      // mode = trim(s[7]);                       //
-      AMLabel.setValue(trim(s[7]));              //
+      AMLabel.setValue(s[7]);                    //
       //dr = trim(s[8]);                         //
       DRCurrent.setValue(trim(s[8]));            //
       justSent=false;                            //

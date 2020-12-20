@@ -20,21 +20,21 @@
 
 
 //--------------- PID ---------------
-#define PIN_INPUT 0
+#define PIN_INPUT 0                       // Thia is the pin where PID goes to check for temp data
 #define PIN_OUTPUT 3
 
 
 //--------------- SENSOR ---------------
-int pinTemp = A1;                     //This is where our Output data goes
-
+int pinTemp = A0;                         //This is where our Output data goes
+int temp = analogRead(pinTemp);           //Read the analog pin
 
 //--------------- DISPLAY ---------------
-#define SCREEN_WIDTH 128              // OLED display width, in pixels
-#define SCREEN_HEIGHT 64              // OLED display height, in pixels
+#define SCREEN_WIDTH 128                  // OLED display width, in pixels
+#define SCREEN_HEIGHT 64                  // OLED display height, in pixels
 
 
 // Declaration for an SSD1306 display connected to I2C (SDA, SCL pins)
-#define OLED_RESET     4              // Reset pin # (or -1 if sharing Arduino reset pin)
+#define OLED_RESET     4                  // Reset pin # (or -1 if sharing Arduino reset pin)
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 
 
@@ -54,21 +54,21 @@ PID myPID(&Input, &Output, &Setpoint, consKp, consKi, consKd, DIRECT);
 // The value will quickly become too large for an int to store
 
 // VARIABLES (will change)
-unsigned long currentMillis = 0;      // stores the value of millis() in each iteration of loop()
-unsigned long previousMillis = 0;     // will store last time screen was updated
-unsigned long previousFlip = 0;       // will store last time screen was inverted
-unsigned long serialTime;             //this will help us know when to talk with processing
-byte OLEDinverted = LOW;              //   LOW = off
+unsigned long currentMillis = 0;          // stores the value of millis() in each iteration of loop()
+unsigned long previousMillis = 0;         // will store last time screen was updated
+unsigned long previousFlip = 0;           // will store last time screen was inverted
+unsigned long serialTime;                 //this will help us know when to talk with processing
+byte OLEDinverted = LOW;                  //   LOW = off
 
 // CONSTANTS (won't change)
-const long screenRefresh = 1000;      // how frequently to refresh the screen (milliseconds)
-const long screenFlip = 10000;        // how frequently to invert the OLED display
-const long flipDuration = 2000;       // how long the OLED should remain inverted
+const long screenRefresh = 500;           // how frequently to refresh the screen (milliseconds)
+const long screenFlip = 10000;            // how frequently to invert the OLED display
+const long flipDuration = 2000;           // how long the OLED should remain inverted
 //==================================================
 
-void setup()                          // put your setup code here, to run once:
+void setup()                              // put your setup code here, to run once:
 {
-  Serial.begin(9600);                 //initialize the serial link with processing
+  Serial.begin(9600);                     //initialize the serial link with processing
 
   // DISPLAY
   // Clear the buffer
@@ -88,29 +88,20 @@ void setup()                          // put your setup code here, to run once:
   display.display();
   delay(10);
 
-  //  testdrawtriangle();             // Draw triangles (outlines)
-  //  testfilltriangle();             // Draw triangles (filled)
-
-
   // PID
   //initialize the variables we're linked to
-  Input = analogRead(PIN_INPUT);
+  Input = 100; // analogRead(PIN_INPUT);
   Setpoint = 100;
 
   //turn the PID on
-  myPID.SetMode(AUTOMATIC);
+  myPID.SetMode(AUTOMATIC);    
 }
 
 void loop() {
-  // DISPLAY
-  currentMillis = millis();
-  textUI();                           // Draw scrolling text
-  flipTheScreen();                    // invert the screen as a screensaver
-
   // PID
   Input = analogRead(PIN_INPUT);
 
-  double gap = abs(Setpoint - Input); //distance away from setpoint
+  double gap = abs(Setpoint - Input);     //distance away from setpoint
   if (gap < 10)
   { //we're close to setpoint, use conservative tuning parameters
     myPID.SetTunings(consKp, consKi, consKd);
@@ -123,6 +114,12 @@ void loop() {
 
   myPID.Compute();
   analogWrite(PIN_OUTPUT, Output);
+
+  // DISPLAY
+  currentMillis = millis();
+  checkTemp();
+  textUI();                               // Draw scrolling text
+  flipTheScreen();                        // invert the screen as a screensaver
 
   //send-receive with processing if it's time
   if(millis()>serialTime)
@@ -164,15 +161,17 @@ void testfilltriangle(void) {
   delay(100);
 }
 
-void textUI(void) {
+void checkTemp(void) {
   // SENSOR
-  int temp = analogRead(pinTemp);     //Read the analog pin
-  temp = temp * 0.48828125;           // convert output (mv) to readable celcius
+  int temp = analogRead(pinTemp);         // pinTemp is the analog (mv)data coming from the designated pin
+  temp = pinTemp * 0.48828125;            // convert output (mv) to readable celcius
+}
 
+void textUI(void) {
   // DISPLAY
   display.clearDisplay();
 
-  display.setTextSize(2);             // Draw 2X-scale text
+  display.setTextSize(2);                // Draw 2X-scale text
   display.setTextColor(SSD1306_WHITE);
   display.setCursor(4, 2);
   // display.println(F("temp"));
@@ -182,42 +181,42 @@ void textUI(void) {
 
   // TEMP
   display.print(F("T"));
-  display.setTextSize(1);             // Draw 1X-scale text
-  display.println (" ");              // prints space to the right of "s"
-  display.print(F("  emp:"));         // adds two spaces before "emp" so it does not overlap "T"
+  display.setTextSize(1);                // Draw 1X-scale text
+  display.println (" ");                 // prints space to the right of "s"
+  display.print(F("  emp:"));            // adds two spaces before "emp" so it does not overlap "T"
   display.setCursor(75, 2);
-  display.setTextSize(2);             // Draw 2X-scale text
+  display.setTextSize(2);                // Draw 2X-scale text
   display.print(temp);
   display.println("F");
 
   // SETPOINT
   display.setCursor(4, 20);
   display.print(F("S"));
-  display.setTextSize(1);             // Draw 1X-scale text
-  display.println (" ");              // prints space to the right of "S"
-  display.print(F("   et:"));     // adds two spaces before "etpoint" so it does not overlap "S"
+  display.setTextSize(1);                // Draw 1X-scale text
+  display.println (" ");                 // prints space to the right of "S"
+  display.print(F("   et:"));            // adds two spaces before "etpoint" so it does not overlap "S"
   display.setCursor(40, 20);
-  display.setTextSize(2);             // Draw 1X-scale text
+  display.setTextSize(2);                // Draw 1X-scale text
   display.print(Setpoint);
   display.println("F");
 
   // DISPLAY PID K-VALUES
   display.setCursor(14, 40);
-  display.setTextSize(2);             // Draw 2X-scale text
+  display.setTextSize(2);                // Draw 2X-scale text
   display.print("K");
-  display.setTextSize(1);             // Draw 1X-scale text
+  display.setTextSize(1);                // Draw 1X-scale text
   display.print("P");
   display.setCursor(52, 40);
-  display.setTextSize(2);             // Draw 2X-scale text
+  display.setTextSize(2);                // Draw 2X-scale text
   display.print("K");
-  display.setTextSize(1);             // Draw 1X-scale text
+  display.setTextSize(1);                // Draw 1X-scale text
   display.print("I");
   display.setCursor(90, 40);
-  display.setTextSize(2);             // Draw 2X-scale text
+  display.setTextSize(2);                // Draw 2X-scale text
   display.print("K");
-  display.setTextSize(1);             // Draw 1X-scale text
+  display.setTextSize(1);                // Draw 1X-scale text
   display.print("D");
-  display.setTextSize(1);             // Draw 2X-scale text
+  display.setTextSize(1);                // Draw 2X-scale text
   display.setCursor(14, 56);
   display.print(consKp);
   display.setCursor(52, 56);
@@ -225,7 +224,7 @@ void textUI(void) {
   display.setCursor(90, 56);
   display.print(consKd);
 
-  // display.println(Setpoint);       // pass by reference-->"&Input" let you modify the original, pass by value-->"Input" passes a copy of the value
+  // display.println(Setpoint);          // pass by reference-->"&Input" let you modify the original, pass by value-->"Input" passes a copy of the value
 
   //  currentMillis = millis();
 
@@ -234,6 +233,7 @@ void textUI(void) {
     display.display();      // Show initial text
     // Serial.print("currentMillis:");   // prints time since program started
     // Serial.println(currentMillis);    // prints time since program started
+    // Serial.println(temp);
   }
 }
 
@@ -307,7 +307,7 @@ foo;                   // float array
 //  18-21: float I_Param
 //  22-245: float D_Param
 
-void SerialReceive()
+ void SerialReceive()
 {
 
   // read the bytes sent from Processing
