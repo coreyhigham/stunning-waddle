@@ -99,8 +99,9 @@ void setup()                              // put your setup code here, to run on
 
 void loop() {
   // PID
-  Input = analogRead(PIN_INPUT);
-
+  // Input = analogRead(PIN_INPUT);
+  checkTemp();
+  
   double gap = abs(Setpoint - Input);     //distance away from setpoint
   if (gap < 10)
   { //we're close to setpoint, use conservative tuning parameters
@@ -117,7 +118,6 @@ void loop() {
 
   // DISPLAY
   currentMillis = millis();
-  checkTemp();
   textUI();                               // Draw scrolling text
   flipTheScreen();                        // invert the screen as a screensaver
 
@@ -129,6 +129,8 @@ void loop() {
     serialTime+=500;
   }
 }
+
+
 
 void testdrawtriangle(void) {
   display.clearDisplay();
@@ -163,6 +165,9 @@ void testfilltriangle(void) {
 
 void checkTemp(void) {
   // SENSOR
+  Input = analogRead(PIN_INPUT);
+  Input = Input / 4;
+  
   int temp = analogRead(pinTemp);         // pinTemp is the analog (mv)data coming from the designated pin
   temp = pinTemp * 0.48828125;            // convert output (mv) to readable celcius
 }
@@ -184,13 +189,13 @@ void textUI(void) {
   display.setTextSize(1);                // Draw 1X-scale text
   display.println (" ");                 // prints space to the right of "s"
   display.print(F("  emp:"));            // adds two spaces before "emp" so it does not overlap "T"
-  display.setCursor(75, 2);
+  display.setCursor(40, 2);
   display.setTextSize(2);                // Draw 2X-scale text
-  display.print(temp);
-  display.println("F");
+  display.print(Input);
+  display.println("C");
 
   // SETPOINT
-  display.setCursor(4, 20);
+  display.setCursor(5, 20);
   display.print(F("S"));
   display.setTextSize(1);                // Draw 1X-scale text
   display.println (" ");                 // prints space to the right of "S"
@@ -198,7 +203,7 @@ void textUI(void) {
   display.setCursor(40, 20);
   display.setTextSize(2);                // Draw 1X-scale text
   display.print(Setpoint);
-  display.println("F");
+  display.println("C");
 
   // DISPLAY PID K-VALUES
   display.setCursor(14, 40);
