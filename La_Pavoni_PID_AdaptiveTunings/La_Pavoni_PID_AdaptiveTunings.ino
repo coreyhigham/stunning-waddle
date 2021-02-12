@@ -19,25 +19,17 @@
 #include <Adafruit_SSD1306.h>
 
 
-//--------------- PID ---------------
+/*********************************************
+                  PID
+*********************************************/
 #define PIN_INPUT 0                       // Thia is the pin where PID goes to check for temp data
 #define PIN_OUTPUT 3
-
 
 //--------------- SENSOR ---------------
 int pinTemp = A0;                         //This is where our Output data goes
 int temp = analogRead(pinTemp);           //Read the analog pin
 
-//--------------- DISPLAY ---------------
-#define SCREEN_WIDTH 128                  // OLED display width, in pixels
-#define SCREEN_HEIGHT 64                  // OLED display height, in pixels
-
-
-// Declaration for an SSD1306 display connected to I2C (SDA, SCL pins)
-#define OLED_RESET     4                  // Reset pin # (or -1 if sharing Arduino reset pin)
-Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
-
-//--------------- PID ---------------
+//=============== PID ===============//
 //Define Variables we'll be connecting to
 double Setpoint, Input, Output;
 
@@ -47,16 +39,37 @@ double consKp = 1, consKi = 0.05, consKd = 0.25;
 
 //Specify the links and initial tuning parameters
 PID myPID(&Input, &Output, &Setpoint, consKp, consKi, consKd, DIRECT);
+//=====================================
+
+/*********************************************
+                  UI
+*********************************************/
+//--------------- DISPLAY ---------------
+#define SCREEN_WIDTH 128                  // OLED display width, in pixels
+#define SCREEN_HEIGHT 64                  // OLED display height, in pixels
+
+// Declaration for an SSD1306 display connected to I2C (SDA, SCL pins)
+#define OLED_RESET     4                  // Reset pin # (or -1 if sharing Arduino reset pin)
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 
 //--------------- BUTTONS ---------------
 // CONSTANTS(won't change).
 // To set pin numbers:
-const int buttonPin = 2;               // the number of the pushbutton pin
-const int buttonPin4 = 4;              // the number of the pushbutton pin
-const int ledPin =  13;                // the number of the LED pin
+const int BUTTON_1_PIN = 2;               // Button 1 (up)  the number of the pushbutton pin
+const int BUTTON_2_PIN = 4;               // Button 2 (down)  the number of the pushbutton pin
+const int BUTTON_3_PIN = 7;               // Button 3 (mode)  the number of the pushbutton pin
+const int ledPin =  13;                   // the number of the LED pin
+
+#define SAVE_DELAY   10000
 
 // VARIABLES (will change)
-int buttonState = 0;                   // variable for reading the pushbutton status
+int buttonState = 0;                      // variable for reading the pushbutton status
+double milkSetPoint = 110;
+double espressoSetPoint = 93;
+byte mode = 0; // 1 = Milk, 0 = Coffee
+byte setpointSaved = 1; // 1 = Yes, 0 = No
+unsigned long previousDisplay = 0;
+unsigned long previousButton = 0;
 
 //--------------- TIMEKEEPING ---------------
 // Generally, you should use "unsigned long" for variables that hold time
@@ -66,20 +79,21 @@ int buttonState = 0;                   // variable for reading the pushbutton st
 unsigned long currentMillis = 0;          // stores the value of millis() in each iteration of loop()
 unsigned long previousMillis = 0;         // will store last time screen was updated
 unsigned long previousFlip = 0;           // will store last time screen was inverted
-unsigned long serialTime;                 //this will help us know when to talk with processing
+unsigned long serialTime;                 // this will help us know when to talk with processing
 unsigned long previousDebounce = 0;       // last time a button press was registered - PG added
 unsigned long debounceDelay = 40;         // the debounce time; increase if the output flickers - PG added
-byte OLEDinverted = LOW;                  //   LOW = off
+byte OLEDinverted = LOW;                  // LOW = off
 
 // CONSTANTS (won't change)
-const long screenRefresh = 3000;           // how frequently to refresh the screen (milliseconds)
+const long screenRefresh = 500;           // how frequently to refresh the screen (milliseconds)
 const long screenFlip = 20000;            // how frequently to invert the OLED display
-const long flipDuration = 10000;           // how long the OLED should remain inverted
+const long flipDuration = 10000;          // how long the OLED should remain inverted
 //==================================================
+
 
 void setup()                              // put your setup code here, to run once:
 {
-  Serial.begin(9600);                     //initialize the serial link with processing
+  Serial.begin(9600);                     // initialize the serial link with processing
 
   // DISPLAY
   // Clear the buffer
@@ -103,19 +117,20 @@ void setup()                              // put your setup code here, to run on
   //initialize the variables we're linked to
   Input = 100; // analogRead(PIN_INPUT);
   Setpoint = 100;
-
+  Setpoint = 70;                          // REMOVE BEFORE FLIGHT -This line is a test to make sure mode-switching correctly sets setpoint from EEPROM
+  
   //turn the PID on
   myPID.SetMode(AUTOMATIC);
 
   // BUTTONS
   pinMode(ledPin, OUTPUT);
-  // initialize the pushbutton pin as an input:
-  pinMode(buttonPin, INPUT_PULLUP);
-  pinMode(buttonPin4, INPUT_PULLUP);
+  // Pin configuration /initialize the pushbutton pin as an input:
+  pinMode(BUTTON_1_PIN, INPUT_PULLUP);
+  pinMode(BUTTON_2_PIN, INPUT_PULLUP);
+  pinMode(BUTTON_3_PIN, INPUT_PULLUP);
 }
 
-void loop()
-{
+void loop() {
   // PID
   // Input = analogRead(PIN_INPUT);
   checkTemp();
@@ -138,9 +153,9 @@ void loop()
   currentMillis = millis();
   if (currentMillis - previousMillis >= screenRefresh) {
     previousMillis += screenRefresh;
-    textUI();  
-    }
-  flipTheScreen();                        // invert the screen as a screensaver
+    textUI();
+  }
+  flipTheScreen();                                 // invert the screen as a screensaver
 
   //send-receive with processing if it's time
   if (millis() > serialTime)
@@ -151,37 +166,79 @@ void loop()
   }
 
   // BUTTONS
-  //buttonCheck();
-  //buttonCheck4();
   if ( (millis() - previousDebounce) > debounceDelay) {
     previousDebounce = millis(); //set the current time
-    
-    if ( buttonPressed(buttonPin) ) {
+
+    /*
+      // Check for button presses
+      }
+      if (buttonPressed(BUTTON_2_PIN)) {
+        setpointSaved = 1; // Lie and say that things have been saved >:)
+        Serial.println(F("changes to setpoint discarded"));
+        // Switch Modes!
+        mode = 1 - mode; // Toggles the mode back and forth
+        // recall the saved value for the new mode
+        if (mode == 1) {
+          Setpoint = milkSetPoint;
+          Serial.print(F("Steaming: "));
+          Serial.println(Setpoint);
+        }
+        if (mode == 0) {
+          Setpoint = espressoSetPoint;
+          Serial.print(F("Espresso: "));
+          Serial.println(Setpoint);
+        }
+      }
+    */
+
+    if (buttonPressed(BUTTON_1_PIN) ) {
       //digitalWrite(ledPin, HIGH);
-      digitalWrite(ledPin, !digitalRead(ledPin)); // toogle the LED --Set the LED pin to the opposite of what the LED pin currently reads as 
-      Setpoint += 1;                              // Increase the target setpoint by 1
+      digitalWrite(ledPin, !digitalRead(ledPin)); // toogle the LED --Set the LED pin to the opposite of what the LED pin currently reads as
+      previousButton = currentMillis;             // reset the button delay
+      Setpoint++;                                 // C++ equivalent to "Setpoint += 1;"
+      setpointSaved = 0;                          // Note that the set point now requires saving
       textUI();
     }
-    if ( buttonPressed(buttonPin4) ) {
+    if (buttonPressed(BUTTON_2_PIN) ) {
       //digitalWrite(ledPin, LOW);
       digitalWrite(ledPin, !digitalRead(ledPin)); // toogle the LED
-      Setpoint -= 1;                              // Increase the target setpoint by 1
+      previousButton = currentMillis; // reset the button delay
+      Setpoint--;                                 // C++ equivalent to "Setpoint -= 1;" /Decrease the target setpoint by 1
+      setpointSaved = 0;                          // Note that the set point now requires saving
       textUI();
+    }
+    if (buttonPressed(BUTTON_3_PIN)) {
+      setpointSaved = 1;                          // Lie and say that things have been saved >:)
+      Serial.println(F("changes to setpoint discarded"));
+      // Switch Modes!
+      mode = 1 - mode;                            // Toggles the mode back and forth
+      // recall the saved value for the new mode
+      if (mode == 1) {
+        Setpoint = milkSetPoint;
+        Serial.print(F("Steaming: "));
+        Serial.println(Setpoint);
+      }
+      if (mode == 0) {
+        Setpoint = espressoSetPoint;
+        Serial.print(F("Espresso: "));
+        Serial.println(Setpoint);
+      }
     }
     // updateSetpoint();
   }
+  timeToSave();
 }
 
 /*
- * 
- void updateSetpoint(){
+
+  void updateSetpoint(){
   display.clearDisplay();
   display.setCursor(40, 20);
   display.setTextSize(2);                // Draw 1X-scale text
   display.print(Setpoint);
   display.println("C");
   display.display();
-}
+  }
 */
 
 void testdrawtriangle(void) {
@@ -431,9 +488,27 @@ int buttonPressed(byte buttonPinNum) {
   return false;
 }
 
+void timeToSave() {
+  // Check if it's time to save the Setpoint
+  if ((currentMillis - previousButton >= SAVE_DELAY) and (setpointSaved == 0)) {
+    // Save the things!
+    if (mode == 1) {
+      milkSetPoint = Setpoint;
+    }
+    if (mode == 0) {
+      espressoSetPoint = Setpoint;
+    }
+    Serial.print(F("I saved the current Setpoint of: "));
+    Serial.println(Setpoint);
+    setpointSaved = 1; // Note that things have been saved
+    Serial.print(F("setpointSaved:"));
+    Serial.println(setpointSaved);
+  }
+}
+/*
 void buttonCheck() {
   // read the state of the pushbutton value:
-  buttonState = digitalRead(buttonPin);
+  buttonState = digitalRead(BUTTON_1_PIN);
   if ( (millis() - previousDebounce) > debounceDelay) {
 
     // check if the pushbutton is pressed.
@@ -454,7 +529,7 @@ void buttonCheck() {
 
 void buttonCheck4() {
   // read the state of the pushbutton value:
-  buttonState = digitalRead(buttonPin4);
+  buttonState = digitalRead(BUTTON_2_PIN);
 
   if (buttonState == LOW) {
     // turn LED on:
@@ -467,6 +542,7 @@ void buttonCheck4() {
   // Added the delay so that we can see the output of button
   delay(40);
 }
+*/
 //=====================================
 
 //========================================FIN
