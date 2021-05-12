@@ -19,6 +19,10 @@
 #include <Adafruit_SSD1306.h>
 
 
+//--------------- Sensor libraries ---------------
+#include "max6675.h"
+
+
 /*********************************************
                   PID
 *********************************************/
@@ -26,8 +30,20 @@
 #define PIN_OUTPUT 3
 
 //--------------- SENSOR ---------------
-int pinTemp = A0;                         //This is where our Output data goes
-int temp = analogRead(pinTemp);           //Read the analog pin
+const byte pinTemp = A0;                         //This is where our Output data goes
+const byte thermoDO = 8;                         //Max6675 sensor board pin inputs
+const byte thermoCS = 9;
+const byte thermoCLK = 10;
+
+const byte thermoDO2 = 8;                         //Max6675 sensor board pin inputs
+const byte thermoCS2 = 9;                         //CHANGE THESE PIN NUMBERS AFTER CONNECTING SECOND MAX6675 SENSOR BOARD
+const byte thermoCLK2 = 10;
+
+MAX6675 boilerSensor(thermoCLK, thermoCS, thermoDO);
+MAX6675 groupHeadSensor(thermoCLK2, thermoCS2, thermoDO2);
+
+// VARIABLES (will change)
+double groupHeadTemp = 0.0;
 
 //=============== PID ===============//
 //Define Variables we'll be connecting to
@@ -66,8 +82,8 @@ const int ledPin =  13;                   // the number of the LED pin
 int buttonState = 0;                      // variable for reading the pushbutton status
 double milkSetPoint = 110;
 double espressoSetPoint = 93;
-byte mode = 0; // 1 = Milk, 0 = Coffee
-byte setpointSaved = 1; // 1 = Yes, 0 = No
+byte mode = 0;                            // 1 = Milk, 0 = Coffee
+byte setpointSaved = 1;                   // 1 = Yes, 0 = No
 unsigned long previousDisplay = 0;
 unsigned long previousButton = 0;
 
@@ -82,13 +98,16 @@ unsigned long previousFlip = 0;           // will store last time screen was inv
 unsigned long serialTime;                 // this will help us know when to talk with processing
 unsigned long previousDebounce = 0;       // last time a button press was registered - PG added
 unsigned long debounceDelay = 40;         // the debounce time; increase if the output flickers - PG added
+unsigned long previousSensorMillis = 0;   // how long since sensor was last read, minimum of 250ms
 byte OLEDinverted = LOW;                  // LOW = off
 
 // CONSTANTS (won't change)
 const long screenRefresh = 500;           // how frequently to refresh the screen (milliseconds)
 const long screenFlip = 20000;            // how frequently to invert the OLED display
 const long flipDuration = 10000;          // how long the OLED should remain inverted
+const long sensorRefresh = 500;           // how long to wait between between sensor reads, minimum of 250ms
 //==================================================
+
 
 
 void setup()                              // put your setup code here, to run once:
@@ -113,12 +132,18 @@ void setup()                              // put your setup code here, to run on
   display.display();
   delay(10);
 
+  //Sensor
+  // Serial.println("MAX6675 test");
+  // wait for MAX chip to stabilize
+  delay(500);
+
   // PID
   //initialize the variables we're linked to
-  Input = 100; // analogRead(PIN_INPUT);
+  Input = boilerSensor.readCelsius();             // analogRead(PIN_INPUT);
+  groupHeadTemp = groupHeadSensor.readCelsius();  // analogRead(PIN_INPUT);
   Setpoint = 100;
-  Setpoint = 70;                          // REMOVE BEFORE FLIGHT -This line is a test to make sure mode-switching correctly sets setpoint from EEPROM
-  
+  Setpoint = 70;                                  // REMOVE BEFORE FLIGHT -This line is a test to make sure mode-switching correctly sets setpoint from EEPROM
+
   //turn the PID on
   myPID.SetMode(AUTOMATIC);
 
@@ -131,17 +156,17 @@ void setup()                              // put your setup code here, to run on
 }
 
 void loop() {
+
   // PID
   // Input = analogRead(PIN_INPUT);
   checkTemp();
 
   double gap = abs(Setpoint - Input);     //distance away from setpoint
-  if (gap < 10)
-  { //we're close to setpoint, use conservative tuning parameters
+  if (gap < 10) {
+    //we're close to setpoint, use conservative tuning parameters
     myPID.SetTunings(consKp, consKi, consKd);
   }
-  else
-  {
+  else {
     //we're far from setpoint, use aggressive tuning parameters
     myPID.SetTunings(aggKp, aggKi, aggKd);
   }
@@ -158,8 +183,7 @@ void loop() {
   flipTheScreen();                                 // invert the screen as a screensaver
 
   //send-receive with processing if it's time
-  if (millis() > serialTime)
-  {
+  if (millis() > serialTime) {
     SerialReceive();
     SerialSend();
     serialTime += 500;
@@ -168,28 +192,6 @@ void loop() {
   // BUTTONS
   if ( (millis() - previousDebounce) > debounceDelay) {
     previousDebounce = millis(); //set the current time
-
-    /*
-      // Check for button presses
-      }
-      if (buttonPressed(BUTTON_2_PIN)) {
-        setpointSaved = 1; // Lie and say that things have been saved >:)
-        Serial.println(F("changes to setpoint discarded"));
-        // Switch Modes!
-        mode = 1 - mode; // Toggles the mode back and forth
-        // recall the saved value for the new mode
-        if (mode == 1) {
-          Setpoint = milkSetPoint;
-          Serial.print(F("Steaming: "));
-          Serial.println(Setpoint);
-        }
-        if (mode == 0) {
-          Setpoint = espressoSetPoint;
-          Serial.print(F("Espresso: "));
-          Serial.println(Setpoint);
-        }
-      }
-    */
 
     if (buttonPressed(BUTTON_1_PIN) ) {
       //digitalWrite(ledPin, HIGH);
@@ -229,56 +231,14 @@ void loop() {
   timeToSave();
 }
 
-/*
-
-  void updateSetpoint(){
-  display.clearDisplay();
-  display.setCursor(40, 20);
-  display.setTextSize(2);                // Draw 1X-scale text
-  display.print(Setpoint);
-  display.println("C");
-  display.display();
-  }
-*/
-
-void testdrawtriangle(void) {
-  display.clearDisplay();
-
-  for (int16_t i = 0; i < max(display.width() * 2, display.height()); i += 7) {
-    display.drawTriangle(
-      display.width() / 2  , display.height() / 2 - i,
-      display.width() / 2 - i, display.height() / 2 + i,
-      display.width() / 2 + i, display.height() / 2 + i, SSD1306_WHITE);
-    display.display();
-    delay(1);
-  }
-
-  //  delay(1000);
-}
-
-void testfilltriangle(void) {
-  display.clearDisplay();
-
-  for (int16_t i = max(display.width() * 2, display.height()); i > 0; i -= 7) {
-    // The INVERSE color is used so triangles alternate white/black
-    display.fillTriangle(
-      display.width() / 2  , display.height() / 2 - i,
-      display.width() / 2 - i, display.height() / 2 + i,
-      display.width() / 2 + i, display.height() / 2 + i, SSD1306_INVERSE);
-    display.display();
-    delay(1);
-  }
-
-  delay(100);
-}
 
 void checkTemp(void) {
   // SENSOR
-  Input = analogRead(PIN_INPUT);
-  Input = Input / 4;
-
-  int temp = analogRead(pinTemp);         // pinTemp is the analog (mv)data coming from the designated pin
-  temp = pinTemp * 0.48828125;            // convert output (mv) to readable celcius
+  if (currentMillis - previousSensorMillis >= sensorRefresh) {
+    previousSensorMillis += screenRefresh;
+    Input = boilerSensor.readCelsius();
+    groupHeadTemp = groupHeadSensor.readCelsius();  // analogRead(PIN_INPUT);
+  }
 }
 
 void textUI(void) {
@@ -288,10 +248,6 @@ void textUI(void) {
   display.setTextSize(2);                // Draw 2X-scale text
   display.setTextColor(SSD1306_WHITE);
   display.setCursor(4, 2);
-  // display.println(F("temp"));
-  // display.println(F("setpoint"));
-  // display.print(F("Input"));
-  // display.print(F("Output"));
 
   // TEMP
   display.print(F("T"));
@@ -505,44 +461,7 @@ void timeToSave() {
     Serial.println(setpointSaved);
   }
 }
-/*
-void buttonCheck() {
-  // read the state of the pushbutton value:
-  buttonState = digitalRead(BUTTON_1_PIN);
-  if ( (millis() - previousDebounce) > debounceDelay) {
 
-    // check if the pushbutton is pressed.
-    // if it is, the buttonState is HIGH:
-    if (buttonState == HIGH) {
-      // turn LED on:
-      digitalWrite(ledPin, HIGH);
-      Setpoint += 1;                         // Increase the target setpoint by 1
-      previousDebounce = millis(); //set the current time
-    }
-    else {
-      // turn LED off:
-      digitalWrite(ledPin, LOW);
-      previousDebounce = millis(); //set the current time
-    }
-  }
-}
-
-void buttonCheck4() {
-  // read the state of the pushbutton value:
-  buttonState = digitalRead(BUTTON_2_PIN);
-
-  if (buttonState == LOW) {
-    // turn LED on:
-    digitalWrite(ledPin, HIGH);
-    Setpoint -= 1;                         // Decrease the target setpoint by 1
-  } else {
-    // turn LED off:
-    digitalWrite(ledPin, LOW);
-  }
-  // Added the delay so that we can see the output of button
-  delay(40);
-}
-*/
 //=====================================
 
 //========================================FIN
