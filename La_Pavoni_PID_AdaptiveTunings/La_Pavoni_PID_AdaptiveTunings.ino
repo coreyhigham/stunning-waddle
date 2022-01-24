@@ -413,7 +413,7 @@ void SerialReceive() {
 // we can just send strings.  much easier than getting
 // floats from processing to here no?
 void SerialSend() {
-  Serial.print("PIDCONTROL ");
+  Serial.print("PIDCTRL ");
   Serial.print(Setpoint);
   Serial.print(" ");
   Serial.print(Input);
